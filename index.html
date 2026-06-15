@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧠 Mi Segundo Cerebro MVP</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 500px; margin: 40px auto; padding: 20px; background: #f4f4f9; color: #333; }
+        h1 { font-size: 24px; margin-bottom: 20px; text-align: center; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+        button { padding: 12px 20px; background: #0070f3; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0051cb; }
+        ul { list-style: none; padding: 0; }
+        li { background: white; padding: 14px; border-radius: 8px; margin-bottom: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+        .delete-btn { background: #ff4d4d; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>🧠 Mi Segundo Cerebro</h1>
+    
+    <div class="input-group">
+        <input type="text" id="todoInput" placeholder="Escribe una tarea o idea...">
+        <button onclick="addTodo()">Guardar</button>
+    </div>
+
+    <ul id="todoList">Cargando tareas desde la nube...</ul>
+
+    <script>
+        // Tu base de datos en la nube única para tu repositorio Dani_cosa
+        const DB_URL = "https://kvdb.io";
+
+        window.onload = fetchTodos;
+
+        // 1. LEER de la nube al entrar o refrescar
+        async function fetchTodos() {
+            try {
+                const response = await fetch(DB_URL);
+                if (response.ok) {
+                    const todos = await response.json();
+                    renderTodos(todos);
+                } else {
+                    renderTodos([]);
+                }
+            } catch (e) {
+                renderTodos([]);
+            }
+        }
+
+        function renderTodos(todos) {
+            const listElement = document.getElementById('todoList');
+            listElement.innerHTML = '';
+            if (!todos || todos.length === 0) {
+                listElement.innerHTML = '<p style="text-align:center; color:#888;">No hay tareas en la nube. ¡Añade la primera!</p>';
+                return;
+            }
+            todos.forEach((todo, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `<span>${todo}</span> <button class="delete-btn" onclick="deleteTodo(${index})">Eliminar</button>`;
+                listElement.appendChild(li);
+            });
+        }
+
+        // 2. ESCRIBIR y guardar en la nube
+        async function addTodo() {
+            const input = document.getElementById('todoInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            let currentTodos = [];
+            try {
+                const res = await fetch(DB_URL);
+                if (res.ok) currentTodos = await res.json();
+            } catch(e){}
+
+            if (!Array.isArray(currentTodos)) currentTodos = [];
+            currentTodos.push(text);
+
+            await fetch(DB_URL, {
+                method: 'POST',
+                body: JSON.stringify(currentTodos)
+            });
+
+            input.value = '';
+            fetchTodos(); 
+        }
+
+        // 3. BORRAR de la nube
+        async function deleteTodo(indexToDelete) {
+            try {
+                const res = await fetch(DB_URL);
+                let currentTodos = await res.json();
+                currentTodos.splice(indexToDelete, 1);
+
+                await fetch(DB_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(currentTodos)
+                });
+                fetchTodos();
+            } catch(e){}
+        }
+
+        // Sincronización automática: revisa la nube cada 3 segundos
+        setInterval(fetchTodos, 3000);
+    </script>
+</body>
+</html>
